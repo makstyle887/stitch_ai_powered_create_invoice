@@ -2,7 +2,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     let supabaseResponse = NextResponse.next({
         request,
     })
@@ -49,7 +49,7 @@ export async function middleware(request: NextRequest) {
     ) {
         // allow public assets
         // but redirect root to login
-        // return NextResponse.redirect(new URL('/login', request.url))
+        return NextResponse.redirect(new URL('/login', request.url))
     }
 
     // If user is logged in and visits login, redirect to dashboard

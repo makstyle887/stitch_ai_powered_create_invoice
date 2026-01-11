@@ -1,18 +1,16 @@
-
 import { UseFormWatch } from "react-hook-form";
 import { InvoiceFormValues } from "@/lib/schemas";
+import { getInvoiceTotals } from "@/lib/calculations";
 
 interface TotalsPanelProps {
     watch: UseFormWatch<InvoiceFormValues>;
 }
 
 export function TotalsPanel({ watch }: TotalsPanelProps) {
-    const items = watch("items");
+    const items = watch("items") || [];
     const taxRate = watch("taxRate") || 0;
 
-    const subtotal = items?.reduce((acc, item) => acc + (item.total || 0), 0) || 0;
-    const taxAmount = subtotal * (taxRate / 100);
-    const total = subtotal + taxAmount;
+    const { subtotal, taxAmount, total } = getInvoiceTotals(items, taxRate);
 
     return (
         <div className="w-full md:w-80 space-y-3">

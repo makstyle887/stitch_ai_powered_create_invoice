@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { invoiceSchema, InvoiceFormValues } from "@/lib/schemas";
@@ -11,9 +12,10 @@ import { LineItemsTable } from "@/components/invoice/LineItemsTable";
 import { PaymentMethodSelect } from "@/components/invoice/PaymentMethodSelect";
 import { TotalsPanel } from "@/components/invoice/TotalsPanel";
 import { SettingsPanel } from "@/components/invoice/SettingsPanel";
+import { useInvoiceDraft } from "@/components/invoice/InvoiceDraftContext";
 
 export default function CreateInvoicePage() {
-    const { register, control, watch, setValue, handleSubmit } = useForm<InvoiceFormValues>({
+    const { register, control, watch, setValue, handleSubmit, getValues } = useForm<InvoiceFormValues>({
         resolver: zodResolver(invoiceSchema) as any,
         defaultValues: {
             invoiceNumber: "INV/2024/001",
@@ -40,6 +42,21 @@ export default function CreateInvoicePage() {
             paymentMethod: "paypal"
         }
     });
+
+    const { setInvoiceDraft } = useInvoiceDraft();
+
+    useEffect(() => {
+        setInvoiceDraft(getValues());
+
+        const subscription = watch((value) => {
+            setInvoiceDraft(value as InvoiceFormValues);
+        });
+
+        return () => {
+            subscription.unsubscribe();
+            setInvoiceDraft(null);
+        };
+    }, [watch, setInvoiceDraft, getValues]);
 
     const onSubmit = (data: InvoiceFormValues) => {
         console.log("Form Data:", data);
