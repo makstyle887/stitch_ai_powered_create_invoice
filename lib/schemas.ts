@@ -37,6 +37,7 @@ export const invoiceSchema = z.object({
     language: z.string().default("en"),
     themeColor: z.string().default("#7c3aed"),
     templateId: z.string().optional(),
+    logoUrl: z.string().url().optional().or(z.literal("")),
 });
 
 export type InvoiceFormValues = z.infer<typeof invoiceSchema>;

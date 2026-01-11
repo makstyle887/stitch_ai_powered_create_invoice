@@ -7,6 +7,7 @@
   --color-primary: #7c3aed;
   --color-primary-hover: #6d28d9;
   --color-primary-light: #ddd6fe;
+  --color-primary-dark: #7c3aed;
   
   --color-background-light: #f3f4f6;
   --color-background-dark: #0f172a;
@@ -22,6 +23,7 @@
   --color-primary: var(--color-primary);
   --color-primary-hover: var(--color-primary-hover);
   --color-primary-light: var(--color-primary-light);
+  --color-primary-dark: var(--color-primary-dark);
   
   --color-background-light: var(--color-background-light);
   --color-background-dark: var(--color-background-dark);

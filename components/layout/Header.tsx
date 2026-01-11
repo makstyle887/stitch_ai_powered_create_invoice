@@ -7,10 +7,12 @@ import { Eye, Download, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import InvoiceDocument from "@/components/pdf/InvoiceDocument";
 import { useInvoiceDraft } from "@/components/invoice/InvoiceDraftContext";
+import { supabase } from "@/lib/supabase/client";
 
 export function Header() {
     const { invoiceDraft } = useInvoiceDraft();
     const [isGenerating, setIsGenerating] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
 
     const normalizedDraft = useMemo(() => {
         if (!invoiceDraft) return null;
@@ -46,6 +48,229 @@ export function Header() {
         }
     };
 
+    const computeTotals = () => {
+        if (!normalizedDraft) return { subtotal: 0, taxAmount: 0, total: 0 };
+        const subtotal = normalizedDraft.items.reduce(
+            (acc, item) => acc + item.quantity * item.unitPrice,
+            0
+        );
+        const taxAmount = subtotal * ((normalizedDraft.taxRate || 0) / 100);
+        return {
+            subtotal,
+            taxAmount,
+            total: subtotal + taxAmount,
+        };
+    };
+
+    const getPrimaryOrg = async () => {
+        const { data, error } = await supabase
+            .from("organizations")
+            .select("id, created_at")
+            .order("created_at", { ascending: true })
+            .limit(1);
+
+        if (error || !data?.length) {
+            throw new Error("Organization not found.");
+        }
+
+        return data[0].id;
+    };
+
+    const resolveClientId = async (orgId: string) => {
+        if (!normalizedDraft) return null;
+        if (normalizedDraft.clientId) return normalizedDraft.clientId;
+
+        const clientName = normalizedDraft.billTo?.name?.trim();
+        const clientEmail = normalizedDraft.billTo?.email?.trim();
+
+        if (!clientName && !clientEmail) return null;
+
+        if (clientEmail) {
+            const { data } = await supabase
+                .from("clients")
+                .select("id")
+                .eq("org_id", orgId)
+                .eq("email", clientEmail)
+                .limit(1);
+            if (data && data.length > 0) {
+                return data[0].id;
+            }
+        }
+
+        if (clientName) {
+            const { data } = await supabase
+                .from("clients")
+                .select("id")
+                .eq("org_id", orgId)
+                .eq("name", clientName)
+                .limit(1);
+            if (data && data.length > 0) {
+                return data[0].id;
+            }
+        }
+
+        const { data: createdClient, error } = await supabase
+            .from("clients")
+            .insert({
+                org_id: orgId,
+                name: clientName || "Client",
+                email: clientEmail || null,
+                address: normalizedDraft.billTo?.address
+                    ? { line1: normalizedDraft.billTo.address }
+                    : null,
+            })
+            .select("id")
+            .single();
+
+        if (error) {
+            throw error;
+        }
+
+        return createdClient.id;
+    };
+
+    const persistInvoice = async (options?: { pdfBlob?: Blob | null; status?: "draft" | "sent" }) => {
+        if (!normalizedDraft) return null;
+
+        setIsSaving(true);
+
+        try {
+            const { data: userData, error: userError } = await supabase.auth.getUser();
+            if (userError || !userData.user) {
+                throw new Error("User not authenticated.");
+            }
+
+            const orgId = await getPrimaryOrg();
+            const clientId = await resolveClientId(orgId);
+            const { subtotal, taxAmount, total } = computeTotals();
+
+            const invoicePayload = {
+                org_id: orgId,
+                client_id: clientId,
+                invoice_number: normalizedDraft.invoiceNumber,
+                status: options?.status ?? "draft",
+                issue_date: normalizedDraft.issueDate,
+                due_date: normalizedDraft.dueDate,
+                currency: normalizedDraft.currency,
+                language: normalizedDraft.language,
+                subtotal,
+                tax_amount: taxAmount,
+                total,
+                payment_method: normalizedDraft.paymentMethod || null,
+                template_id: normalizedDraft.templateId || null,
+                theme_color: normalizedDraft.themeColor || null,
+                created_by: userData.user.id,
+            };
+
+            const { data: existingInvoice, error: existingError } = await supabase
+                .from("invoices")
+                .select("id, created_by")
+                .eq("org_id", orgId)
+                .eq("invoice_number", normalizedDraft.invoiceNumber)
+                .limit(1);
+
+            if (existingError) {
+                throw existingError;
+            }
+
+            let invoiceId = existingInvoice?.[0]?.id;
+
+            if (invoiceId && existingInvoice?.[0]?.created_by !== userData.user.id) {
+                throw new Error("Invoice number already exists.");
+            }
+
+            if (invoiceId) {
+                const { error: updateError } = await supabase
+                    .from("invoices")
+                    .update(invoicePayload)
+                    .eq("id", invoiceId);
+
+                if (updateError) {
+                    throw updateError;
+                }
+            } else {
+                const { data: createdInvoice, error: insertError } = await supabase
+                    .from("invoices")
+                    .insert(invoicePayload)
+                    .select("id")
+                    .single();
+
+                if (insertError) {
+                    throw insertError;
+                }
+
+                invoiceId = createdInvoice.id;
+            }
+
+            if (!invoiceId) {
+                throw new Error("Unable to save invoice.");
+            }
+
+            const { error: deleteError } = await supabase
+                .from("invoice_items")
+                .delete()
+                .eq("invoice_id", invoiceId);
+
+            if (deleteError) {
+                throw deleteError;
+            }
+
+            if (normalizedDraft.items.length > 0) {
+                const itemsPayload = normalizedDraft.items.map((item, index) => ({
+                    invoice_id: invoiceId,
+                    description: item.description,
+                    quantity: item.quantity,
+                    unit_price: item.unitPrice,
+                    tax_rate: normalizedDraft.taxRate || 0,
+                    total: item.total ?? item.quantity * item.unitPrice,
+                    sort_order: index,
+                }));
+
+                const { error: itemsError } = await supabase
+                    .from("invoice_items")
+                    .insert(itemsPayload);
+
+                if (itemsError) {
+                    throw itemsError;
+                }
+            }
+
+            if (options?.pdfBlob) {
+                const pdfPath = `${orgId}/${invoiceId}.pdf`;
+                const { error: uploadError } = await supabase
+                    .storage
+                    .from("pdfs")
+                    .upload(pdfPath, options.pdfBlob, {
+                        upsert: true,
+                        contentType: "application/pdf",
+                    });
+
+                if (uploadError) {
+                    throw uploadError;
+                }
+
+                const { error: pdfUpdateError } = await supabase
+                    .from("invoices")
+                    .update({
+                        pdf_url: pdfPath,
+                        pdf_generated_at: new Date().toISOString(),
+                    })
+                    .eq("id", invoiceId);
+
+                if (pdfUpdateError) {
+                    throw pdfUpdateError;
+                }
+            }
+
+            return invoiceId;
+        } catch (error) {
+            console.error("Failed to save invoice:", error);
+            return null;
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     const handlePreview = async () => {
         if (!normalizedDraft || isGenerating) return;
 
@@ -69,12 +294,20 @@ export function Header() {
         }
     };
 
+    const handleSaveDraft = async () => {
+        if (!normalizedDraft || isSaving) return;
+        await persistInvoice({ status: "draft" });
+    };
+
     const handleDownload = async () => {
-        if (!normalizedDraft || isGenerating) return;
+        if (!normalizedDraft || isGenerating || isSaving) return;
 
         try {
             const blob = await generateBlob();
             if (!blob) return;
+
+            const savedInvoiceId = await persistInvoice({ pdfBlob: blob, status: "sent" });
+            if (!savedInvoiceId) return;
 
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement("a");
@@ -88,7 +321,7 @@ export function Header() {
         }
     };
 
-    const actionDisabled = !normalizedDraft || isGenerating;
+    const actionDisabled = !normalizedDraft || isGenerating || isSaving;
 
     return (
         <header className="h-16 flex items-center justify-between px-8 bg-surface-light dark:bg-surface-dark border-b border-slate-200 dark:border-slate-700 flex-shrink-0">
@@ -115,8 +348,17 @@ export function Header() {
                     <Eye size={16} className="mr-2" />
                     {isGenerating ? "Preparing..." : "Preview"}
                 </button>
-                <button className="px-4 py-2 text-sm font-medium text-primary bg-purple-50 dark:bg-primary/10 border border-transparent rounded-lg hover:bg-purple-100 dark:hover:bg-primary/20 transition-colors">
-                    Save as Draft
+                <button
+                    type="button"
+                    onClick={handleSaveDraft}
+                    disabled={actionDisabled}
+                    className={`px-4 py-2 text-sm font-medium text-primary bg-purple-50 dark:bg-primary/10 border border-transparent rounded-lg transition-colors ${
+                        actionDisabled
+                            ? "cursor-not-allowed opacity-50"
+                            : "hover:bg-purple-100 dark:hover:bg-primary/20"
+                    }`}
+                >
+                    {isSaving ? "Saving..." : "Save as Draft"}
                 </button>
                 <button
                     type="button"

@@ -13,6 +13,7 @@ import { PaymentMethodSelect } from "@/components/invoice/PaymentMethodSelect";
 import { TotalsPanel } from "@/components/invoice/TotalsPanel";
 import { SettingsPanel } from "@/components/invoice/SettingsPanel";
 import { useInvoiceDraft } from "@/components/invoice/InvoiceDraftContext";
+import { Header } from "@/components/layout/Header";
 
 export default function CreateInvoicePage() {
     const { register, control, watch, setValue, handleSubmit, getValues } = useForm<InvoiceFormValues>({
@@ -39,7 +40,8 @@ export default function CreateInvoicePage() {
             currency: "USD",
             language: "en",
             themeColor: "#7c3aed",
-            paymentMethod: "paypal"
+            paymentMethod: "paypal",
+            logoUrl: ""
         }
     });
 
@@ -92,41 +94,46 @@ export default function CreateInvoicePage() {
     };
 
     return (
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col xl:flex-row gap-8 max-w-7xl mx-auto">
-            {/* Main Form Area */}
-            <div className="flex-1 space-y-6">
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Invoices</h1>
+        <div className="flex flex-col h-full">
+            <Header />
+            <div className="flex-1 overflow-y-auto p-8">
+                <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col xl:flex-row gap-8 max-w-7xl mx-auto">
+                    {/* Main Form Area */}
+                    <div className="flex-1 space-y-6">
+                        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Invoices</h1>
 
-                <AIPromptBar onInvoiceGenerated={handleInvoiceGenerated} />
+                        <AIPromptBar onInvoiceGenerated={handleInvoiceGenerated} />
 
-                {/* Invoice Meta & Logo */}
-                <InvoiceMeta register={register} />
+                        {/* Invoice Meta & Logo */}
+                        <InvoiceMeta register={register} setValue={setValue} />
 
-                {/* Bill To/From */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <BillFromCard />
-                    <BillToCard />
-                </div>
+                        {/* Bill To/From */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <BillFromCard />
+                            <BillToCard />
+                        </div>
 
-                {/* Line Items */}
-                <LineItemsTable
-                    register={register}
-                    control={control}
-                    watch={watch}
-                    setValue={setValue}
-                />
+                        {/* Line Items */}
+                        <LineItemsTable
+                            register={register}
+                            control={control}
+                            watch={watch}
+                            setValue={setValue}
+                        />
 
-                {/* Bottom Panel (Payment & Totals) */}
-                <div className="flex flex-col md:flex-row gap-8 items-start">
-                    <PaymentMethodSelect register={register} />
-                    <TotalsPanel watch={watch} />
-                </div>
+                        {/* Bottom Panel (Payment & Totals) */}
+                        <div className="flex flex-col md:flex-row gap-8 items-start">
+                            <PaymentMethodSelect register={register} />
+                            <TotalsPanel watch={watch} />
+                        </div>
+                    </div>
+
+                    {/* Right Settings Panel */}
+                    <div className="w-full xl:w-80 flex-shrink-0 space-y-6">
+                        <SettingsPanel register={register} watch={watch} setValue={setValue} />
+                    </div>
+                </form>
             </div>
-
-            {/* Right Settings Panel */}
-            <div className="w-full xl:w-80 flex-shrink-0 space-y-6">
-                <SettingsPanel register={register} watch={watch} setValue={setValue} />
-            </div>
-        </form>
+        </div>
     );
 }
