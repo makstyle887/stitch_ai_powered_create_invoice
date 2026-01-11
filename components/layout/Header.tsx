@@ -324,7 +324,7 @@ export function Header() {
     const actionDisabled = !normalizedDraft || isGenerating || isSaving;
 
     return (
-        <header className="h-16 flex items-center justify-between px-8 bg-surface-light dark:bg-surface-dark border-b border-slate-200 dark:border-slate-700 flex-shrink-0">
+        <header className="h-[var(--dashboard-header-height)] flex items-center justify-between px-[var(--dashboard-page-padding)] bg-surface-light dark:bg-surface-dark border-b border-slate-200 dark:border-slate-700 flex-shrink-0">
             <div className="flex items-center text-sm text-slate-500 dark:text-slate-400">
                 <Link href="/invoices" className="mr-4 hover:text-primary transition-colors">
                     <ArrowLeft size={20} />

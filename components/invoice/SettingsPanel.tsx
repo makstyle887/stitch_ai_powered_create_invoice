@@ -3,6 +3,7 @@ import { UseFormRegister, UseFormWatch, UseFormSetValue } from "react-hook-form"
 import { InvoiceFormValues } from "@/lib/schemas";
 import { Check, Plus, ChevronDown } from "lucide-react";
 import clsx from "clsx";
+import { TemplatePreview } from "@/components/invoice/TemplatePreview";
 
 interface SettingsPanelProps {
     register: UseFormRegister<InvoiceFormValues>;
@@ -80,31 +81,8 @@ export function SettingsPanel({ register, watch, setValue }: SettingsPanelProps)
             <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">Template</label>
                 <div className="relative group cursor-pointer">
-                    <div className="aspect-[4/5] bg-orange-500 rounded-xl p-2 shadow-inner">
-                        <div className="bg-surface-light dark:bg-surface-light h-full w-full rounded-lg p-3 flex flex-col gap-2 opacity-90">
-                            {/* Template preview mockup */}
-                            <div className="flex justify-between items-start">
-                                <div className="w-8 h-8 bg-primary/80 rounded-md"></div>
-                                <div className="space-y-1">
-                                    <div className="w-12 h-1.5 bg-slate-200 rounded"></div>
-                                    <div className="w-8 h-1.5 bg-slate-200 rounded ml-auto"></div>
-                                </div>
-                            </div>
-                            <div className="flex gap-2 mt-2">
-                                <div className="flex-1 h-8 bg-slate-100 rounded"></div>
-                                <div className="flex-1 h-8 bg-slate-100 rounded"></div>
-                            </div>
-                            <div className="h-2 bg-primary/80 rounded mt-2 w-full"></div>
-                            <div className="space-y-1 mt-1">
-                                <div className="w-full h-1.5 bg-slate-100 rounded"></div>
-                                <div className="w-full h-1.5 bg-slate-100 rounded"></div>
-                                <div className="w-3/4 h-1.5 bg-slate-100 rounded"></div>
-                            </div>
-                            <div className="mt-auto flex flex-col items-end gap-1">
-                                <div className="w-16 h-1.5 bg-slate-200 rounded"></div>
-                                <div className="w-10 h-1.5 bg-slate-300 rounded"></div>
-                            </div>
-                        </div>
+                    <div className="aspect-[210/297] bg-orange-500 rounded-xl p-2 shadow-inner">
+                        <TemplatePreview />
                     </div>
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded-xl"></div>
                 </div>

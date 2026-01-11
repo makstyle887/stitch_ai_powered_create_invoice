@@ -1,3 +1,4 @@
+@custom-variant dark (&:where(.dark, .dark *));
 @import "tailwindcss";
 
 :root {
@@ -14,6 +15,11 @@
   
   --color-surface-light: #ffffff;
   --color-surface-dark: #1e293b;
+
+  --dashboard-header-height: 4rem;
+  --dashboard-page-padding: 2rem;
+
+  color-scheme: light;
 }
 
 @theme inline {
@@ -34,11 +40,10 @@
   --font-sans: var(--font-inter);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f172a;
-    --foreground: #f3f4f6;
-  }
+:root.dark {
+  --background: #0f172a;
+  --foreground: #f3f4f6;
+  color-scheme: dark;
 }
 
 body {

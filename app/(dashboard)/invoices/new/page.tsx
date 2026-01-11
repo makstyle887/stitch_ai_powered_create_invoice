@@ -14,6 +14,8 @@ import { TotalsPanel } from "@/components/invoice/TotalsPanel";
 import { SettingsPanel } from "@/components/invoice/SettingsPanel";
 import { useInvoiceDraft } from "@/components/invoice/InvoiceDraftContext";
 import { Header } from "@/components/layout/Header";
+import { useSidebar } from "@/components/layout/SidebarContext";
+import clsx from "clsx";
 
 export default function CreateInvoicePage() {
     const { register, control, watch, setValue, handleSubmit, getValues } = useForm<InvoiceFormValues>({
@@ -46,6 +48,7 @@ export default function CreateInvoicePage() {
     });
 
     const { setInvoiceDraft } = useInvoiceDraft();
+    const { isCollapsed } = useSidebar();
 
     useEffect(() => {
         setInvoiceDraft(getValues());
@@ -96,7 +99,7 @@ export default function CreateInvoicePage() {
     return (
         <div className="flex flex-col h-full">
             <Header />
-            <div className="flex-1 overflow-y-auto p-8">
+            <div className="flex-1 overflow-y-auto p-[var(--dashboard-page-padding)]">
                 <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col xl:flex-row gap-8 max-w-7xl mx-auto">
                     {/* Main Form Area */}
                     <div className="flex-1 space-y-6">
@@ -129,8 +132,15 @@ export default function CreateInvoicePage() {
                     </div>
 
                     {/* Right Settings Panel */}
-                    <div className="w-full xl:w-80 flex-shrink-0 space-y-6">
-                        <SettingsPanel register={register} watch={watch} setValue={setValue} />
+                    <div
+                        className={clsx(
+                            "w-full flex-shrink-0 transition-[width] duration-300 ease-in-out xl:sticky xl:top-[var(--dashboard-page-padding)] xl:self-start",
+                            isCollapsed ? "xl:w-96" : "xl:w-80"
+                        )}
+                    >
+                        <div className="space-y-6 xl:max-h-[calc(100vh-var(--dashboard-header-height)-var(--dashboard-page-padding)-var(--dashboard-page-padding))] xl:overflow-y-auto xl:pr-2">
+                            <SettingsPanel register={register} watch={watch} setValue={setValue} />
+                        </div>
                     </div>
                 </form>
             </div>
